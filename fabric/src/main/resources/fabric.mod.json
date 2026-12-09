@@ -10,7 +10,8 @@
     "icon": "assets/nocroptrample/icon.png",
     "contact": {
         "homepage": "https://github.com/murqin/NoCropTrample",
-        "sources": "https://github.com/murqin/NoCropTrample"
+        "sources": "https://github.com/murqin/NoCropTrample",
+        "issues": "https://github.com/murqin/NoCropTrample/issues"
     },
     "license": "MIT",
     "environment": "*",

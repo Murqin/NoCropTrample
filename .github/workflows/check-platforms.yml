@@ -1,0 +1,63 @@
+name: Check platform status
+
+# Daily read-only watch for silent Modrinth unlisting/withholding/removal and GitHub Releases presence.
+# Set repository variable MODRINTH_ENABLED=false to disable the Modrinth check after retiring the platform.
+on:
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  modrinth:
+    runs-on: ubuntu-latest
+    if: ${{ vars.MODRINTH_ENABLED != 'false' }}
+    steps:
+      - name: Check Modrinth project status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          response=$(curl -sS --retry 3 --retry-delay 5 \
+            -H "User-Agent: murqin/NoCropTrample platform-health-check" \
+            -w "\n%{http_code}" \
+            https://api.modrinth.com/v2/project/5XlZRhM5)
+          http_code=$(printf '%s\n' "$response" | tail -n1)
+          body=$(printf '%s\n' "$response" | sed '$d')
+
+          status="unavailable"
+          slug="-"
+          downloads="-"
+          if [ "$http_code" = "200" ]; then
+            status=$(printf '%s\n' "$body" | jq -r '.status // "unknown"')
+            slug=$(printf '%s\n' "$body" | jq -r '.slug // "-"')
+            downloads=$(printf '%s\n' "$body" | jq -r '.downloads // "-"')
+          fi
+
+          release_count=$(gh release list --repo "${{ github.repository }}" -L 5 --json tagName --jq 'length' 2>/dev/null || echo "unknown")
+
+          cat <<EOF >> "$GITHUB_STEP_SUMMARY"
+          ## Platform Health Check
+
+          | Check | Result |
+          |---|---|
+          | Modrinth HTTP | \`${http_code}\` |
+          | Modrinth status | \`${status}\` |
+          | Modrinth slug | \`${slug}\` |
+          | Modrinth downloads | \`${downloads}\` |
+          | GitHub Releases (latest up to 5) | \`${release_count}\` |
+          EOF
+
+          if [ "$http_code" != "200" ]; then
+            echo "::error::Modrinth project 5XlZRhM5 returned HTTP $http_code (expected 200)."
+            exit 1
+          fi
+          if [ "$status" != "approved" ]; then
+            echo "::error::Modrinth project 5XlZRhM5 status is '$status' (expected 'approved')."
+            exit 1
+          fi
+          echo "Modrinth project $slug (5XlZRhM5) is approved ($downloads downloads); GitHub releases listed: $release_count."

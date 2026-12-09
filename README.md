@@ -10,6 +10,12 @@ A lightweight, **server-side only** mod for Fabric and NeoForge that prevents pl
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![Minecraft: 26.3+](https://img.shields.io/badge/Minecraft-26.3%2B-darkgreen?style=flat-square)](#)
 
+## Downloads
+
+- [GitHub Releases](https://github.com/Murqin/NoCropTrample/releases) — primary archive with Fabric and NeoForge JARs and `SHA256SUMS.txt`
+- [Modrinth](https://modrinth.com/mod/nocroptrample)
+- [CurseForge](https://www.curseforge.com/minecraft/mc-mods/no-crop-trample)
+
 ## Demo
 
 The same test with each setting off and on.

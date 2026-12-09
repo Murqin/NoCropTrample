@@ -77,7 +77,48 @@ def releaseNotesFor = { String v ->
     m.group(1).trim()
 }
 
+def hasGithubToken = providers.environmentVariable('GITHUB_TOKEN').map { !it.trim().isEmpty() }.getOrElse(false)
+def hasModrinthToken = providers.environmentVariable('MODRINTH_TOKEN').map { !it.trim().isEmpty() }.getOrElse(false)
+def hasCurseforgeToken = providers.environmentVariable('CURSEFORGE_TOKEN').map { !it.trim().isEmpty() }.getOrElse(false)
+def enableGithub = providers.gradleProperty('publishGithub').map { it.toBoolean() }.getOrElse(true)
+def enableModrinth = providers.gradleProperty('publishModrinth').map { it.toBoolean() }.getOrElse(true)
+def enableCurseforge = providers.gradleProperty('publishCurseforge').map { it.toBoolean() }.getOrElse(true)
+def forceDryRun = providers.gradleProperty('publishDryRun').map { it.toBoolean() }.getOrElse(false)
+def isDryRun = forceDryRun || (!hasGithubToken && !hasModrinthToken && !hasCurseforgeToken)
+
+def generateReleaseChecksums = tasks.register('generateReleaseChecksums') {
+    group = 'publishing'
+    description = 'Generates SHA-256 checksums for the release JARs.'
+    def fabricJar = project(':fabric').tasks.named('jar').flatMap { it.archiveFile }
+    def neoforgeJar = project(':neoforge').tasks.named('jar').flatMap { it.archiveFile }
+    def outputFile = layout.buildDirectory.file('release/SHA256SUMS.txt')
+    inputs.files(fabricJar, neoforgeJar)
+    outputs.file(outputFile)
+    doLast {
+        def out = outputFile.get().asFile
+        out.parentFile.mkdirs()
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        def hexFormat = java.util.HexFormat.of()
+        def lines = [fabricJar.get().asFile, neoforgeJar.get().asFile]
+            .sort { it.name }
+            .collect { f ->
+                digest.reset()
+                f.withInputStream { stream ->
+                    byte[] buf = new byte[8192]
+                    int read
+                    while ((read = stream.read(buf)) != -1) {
+                        digest.update(buf, 0, read)
+                    }
+                }
+                "${hexFormat.formatHex(digest.digest())}  ${f.name}"
+            }
+        out.setText(lines.join('\n') + '\n', 'UTF-8')
+    }
+}
+
 publishMods {
+    // mod-publish-plugin shares one extension-level dryRun flag across all platforms.
+    dryRun = isDryRun
     // Lazy: a plain `./gradlew build` must not need release notes.
     changelog = providers.provider { releaseNotesFor(mod_version) }
     version = mod_version
@@ -87,9 +128,6 @@ publishMods {
         projectId = providers.gradleProperty('modrinth_project_id')
         accessToken = providers.environmentVariable('MODRINTH_TOKEN')
         minecraftVersions.add(minecraft_version)
-        // Without a token, still exercise the whole task graph and write the
-        // assets to build/ instead of failing or uploading.
-        dryRun = providers.environmentVariable('MODRINTH_TOKEN').getOrNull() == null
     }
     def cfOptions = curseforgeOptions {
         projectId = providers.gradleProperty('curseforge_project_id')
@@ -99,7 +137,17 @@ publishMods {
         // server; a client install only adds the config screen, so the files are marked server-only.
         client = false
         server = true
-        dryRun = providers.environmentVariable('CURSEFORGE_TOKEN').getOrNull() == null
+    }
+
+    github {
+        repository = providers.environmentVariable('GITHUB_REPOSITORY').orElse('Murqin/NoCropTrample')
+        accessToken = providers.environmentVariable('GITHUB_TOKEN')
+        commitish = providers.environmentVariable('GITHUB_SHA').orElse('main')
+        tagName = "v${mod_version}"
+        displayName = "${mod_display_name} ${mod_version}"
+        file project(':fabric')
+        additionalFile project(':neoforge')
+        additionalFiles.from(generateReleaseChecksums)
     }
 
     // One pair of blocks per loader subproject; display names match the ones already on Modrinth.
@@ -132,3 +180,10 @@ publishMods {
         modLoaders.add('neoforge')
     }
 }
+
+// Skip disabled platforms or platforms whose token is absent when publishing live.
+tasks.named('publishGithub') { onlyIf { enableGithub && (isDryRun || hasGithubToken) } }
+tasks.named('publishModrinthFabric') { onlyIf { enableModrinth && (isDryRun || hasModrinthToken) } }
+tasks.named('publishModrinthNeoforge') { onlyIf { enableModrinth && (isDryRun || hasModrinthToken) } }
+tasks.named('publishCurseforgeFabric') { onlyIf { enableCurseforge && (isDryRun || hasCurseforgeToken) } }
+tasks.named('publishCurseforgeNeoforge') { onlyIf { enableCurseforge && (isDryRun || hasCurseforgeToken) } }
