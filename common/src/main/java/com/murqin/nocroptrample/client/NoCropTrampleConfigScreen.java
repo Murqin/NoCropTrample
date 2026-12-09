@@ -12,11 +12,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -169,7 +169,12 @@ public class NoCropTrampleConfigScreen extends Screen {
         if (ClientConfigState.getServerConfig() != null) {
             return ScreenMode.REMOTE_SERVER_SYNCED;
         }
-        if (this.minecraft.getConnection().getCommands().getRoot().getChild(NoCropTrample.MOD_ID) != null) {
+        ClientPacketListener connection = this.minecraft.getConnection();
+        // 26.4 hides the client's command dispatcher; any parse exposes the root of the server-sent tree.
+        if (connection.commandSuggestions()
+                .parse(NoCropTrample.MOD_ID, connection.getSuggestionsProvider())
+                .parseResults().getContext().getRootNode()
+                .getChild(NoCropTrample.MOD_ID) != null) {
             return ScreenMode.REMOTE_SERVER_LEGACY;
         }
         return ScreenMode.REMOTE_SERVER_ABSENT;
@@ -471,9 +476,8 @@ public class NoCropTrampleConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(
-            @NonNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, delta);
+    public void extractRenderState(@NonNull GuiGraphicsExtractor guiGraphicsExtractor) {
+        super.extractRenderState(guiGraphicsExtractor);
         guiGraphicsExtractor.centeredText(this.font, this.title, this.width / 2, this.titleY, COLOR_WHITE);
         for (NoticeLine line : noticeLines) {
             guiGraphicsExtractor.centeredText(this.font, line.text(), this.width / 2, line.y(), line.color());
@@ -516,12 +520,12 @@ public class NoCropTrampleConfigScreen extends Screen {
         }
 
         private static double toNormalized(int distance) {
-            return Mth.clamp(distance, 0, ConfigSnapshot.MAX_SAFE_FALL_DISTANCE)
+            return Math.clamp(distance, 0, ConfigSnapshot.MAX_SAFE_FALL_DISTANCE)
                     / (double) ConfigSnapshot.MAX_SAFE_FALL_DISTANCE;
         }
 
         private static int fromNormalized(double normalized) {
-            return (int) Math.round(Mth.clamp(normalized, 0.0, 1.0) * ConfigSnapshot.MAX_SAFE_FALL_DISTANCE);
+            return (int) Math.round(Math.clamp(normalized, 0.0, 1.0) * ConfigSnapshot.MAX_SAFE_FALL_DISTANCE);
         }
 
         private void commitPending() {
@@ -582,7 +586,7 @@ public class NoCropTrampleConfigScreen extends Screen {
             }
             if (this.canChangeValue && this.editable && (event.isLeft() || event.isRight())) {
                 int delta = event.isLeft() ? -1 : 1;
-                int next = Mth.clamp(this.displayDistance + delta, 0, ConfigSnapshot.MAX_SAFE_FALL_DISTANCE);
+                int next = Math.clamp(this.displayDistance + delta, 0, ConfigSnapshot.MAX_SAFE_FALL_DISTANCE);
                 this.setValue(toNormalized(next));
                 return true;
             }

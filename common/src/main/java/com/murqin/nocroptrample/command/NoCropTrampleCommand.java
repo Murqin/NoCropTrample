@@ -1,10 +1,9 @@
 package com.murqin.nocroptrample.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.murqin.nocroptrample.ModGameRules;
 import com.murqin.nocroptrample.NoCropTrample;
 import com.murqin.nocroptrample.StateName;
@@ -13,15 +12,18 @@ import com.murqin.nocroptrample.config.ModConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.Permissions;
 import org.jspecify.annotations.NonNull;
 
-import java.util.List;
 
 /**
  * Handles the /nocroptrample command registration and execution.
@@ -37,9 +39,16 @@ public class NoCropTrampleCommand {
     private static final String STATE_ON = "on";
     private static final String STATE_OFF = "off";
 
-    private static final List<String> STATE_SUGGESTIONS = List.of(STATE_ON, STATE_OFF);
-    private static final List<String> FEATHER_FALLING_SUGGESTIONS = List.of("0", "1", "2", "3", "4");
-    private static final List<String> FALL_DISTANCE_SUGGESTIONS = List.of("0", "1", "2", "3", "4", "5", "10");
+    // 26.4 serializes the command tree and rejects lambda predicates and suggestion providers at
+    // startup, so both must be vanilla's serializable types.
+    private static final PermissionProviderCheck<CommandSourceStack> EDIT_PERMISSION =
+            Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
+    private static final SuggestionProvider<CommandSourceStack> STATE_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral(STATE_ON, STATE_OFF);
+    private static final SuggestionProvider<CommandSourceStack> FEATHER_FALLING_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("0", "1", "2", "3", "4");
+    private static final SuggestionProvider<CommandSourceStack> FALL_DISTANCE_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("0", "1", "2", "3", "4", "5", "10");
 
     private static final String LABEL_EMPTY = "Empty farmland trampling prevention: ";
     private static final String LABEL_PLAYER = "Player trampling prevention: ";
@@ -64,10 +73,10 @@ public class NoCropTrampleCommand {
                         .then(Commands.literal("status")
                                 .executes(NoCropTrampleCommand::showStatus))
                         .then(Commands.literal("reload")
-                                .requires(NoCropTrampleCommand::hasEditPermission)
+                                .requires(EDIT_PERMISSION)
                                 .executes(NoCropTrampleCommand::reloadConfig))
                         .then(Commands.literal("reset")
-                                .requires(NoCropTrampleCommand::hasEditPermission)
+                                .requires(EDIT_PERMISSION)
                                 .executes(NoCropTrampleCommand::resetConfig)));
     }
 
@@ -77,42 +86,39 @@ public class NoCropTrampleCommand {
             com.mojang.brigadier.Command<CommandSourceStack> statusAction) {
         return Commands.literal(literal)
                 .executes(statusAction)
-                .then(Commands.argument("state", StringArgumentType.word())
-                        .requires(NoCropTrampleCommand::hasEditPermission)
-                        .suggests((context, builder) ->
-                                SharedSuggestionProvider.suggest(STATE_SUGGESTIONS, builder))
+                .then(Commands.argument("state", StringArgument.word())
+                        .requires(EDIT_PERMISSION)
+                        .suggests(STATE_SUGGESTIONS)
                         .executes(context -> setState(
                                 context,
-                                StringArgumentType.getString(context, "state"),
+                                StringArgument.getString(context, "state"),
                                 stateName)));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildFeatherFallingCommand() {
         return Commands.literal("featherfalling")
                 .executes(NoCropTrampleCommand::showFeatherFallingStatus)
-                .then(Commands.argument("level", IntegerArgumentType.integer(
+                .then(Commands.argument("level", IntegerArgument.integer(
                                 ConfigSnapshot.MIN_FEATHER_FALLING_LEVEL,
                                 ConfigSnapshot.MAX_FEATHER_FALLING_LEVEL))
-                        .requires(NoCropTrampleCommand::hasEditPermission)
-                        .suggests((context, builder) ->
-                                SharedSuggestionProvider.suggest(FEATHER_FALLING_SUGGESTIONS, builder))
+                        .requires(EDIT_PERMISSION)
+                        .suggests(FEATHER_FALLING_SUGGESTIONS)
                         .executes(context -> setFeatherFallingLevel(
                                 context,
-                                IntegerArgumentType.getInteger(context, "level"))));
+                                IntegerArgument.getInteger(context, "level"))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildFallDistanceCommand() {
         return Commands.literal("falldistance")
                 .executes(NoCropTrampleCommand::showFallDistanceStatus)
-                .then(Commands.argument("blocks", IntegerArgumentType.integer(
+                .then(Commands.argument("blocks", IntegerArgument.integer(
                                 ConfigSnapshot.MIN_SAFE_FALL_DISTANCE,
                                 ConfigSnapshot.MAX_SAFE_FALL_DISTANCE))
-                        .requires(NoCropTrampleCommand::hasEditPermission)
-                        .suggests((context, builder) ->
-                                SharedSuggestionProvider.suggest(FALL_DISTANCE_SUGGESTIONS, builder))
+                        .requires(EDIT_PERMISSION)
+                        .suggests(FALL_DISTANCE_SUGGESTIONS)
                         .executes(context -> setFallDistance(
                                 context,
-                                IntegerArgumentType.getInteger(context, "blocks"))));
+                                IntegerArgument.getInteger(context, "blocks"))));
     }
 
     private static boolean hasEditPermission(CommandSourceStack source) {

@@ -83,8 +83,8 @@ Example datapack override (`data/nocroptrample/tags/entity_type/always_trample_e
 
 ## Requirements
 
-- Minecraft 26.3+
-- Fabric Loader 0.16+ and Fabric API, **or** NeoForge 26.3+
+- Minecraft 26.4+
+- Fabric Loader 0.16+ and Fabric API, **or** NeoForge 26.4+
 - Java 25+
 
 ## Links

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.8-26.4] - 2026-12-09
+
+### Changed
+- **Minecraft 26.4** — the mod now targets Minecraft 26.4 (Fabric API `0.169.2+26.4`, NeoForge `26.4.0.0-beta`). No gameplay changes.
+- Ported to the 26.4 command rework: command arguments and tab suggestions use vanilla `StringArgument`/`IntegerArgument`, `SuggestLiteralString` and a `PermissionProviderCheck` (26.4 rejects plain Brigadier arguments, lambda suggestions and lambda permission predicates at startup), the per-world GameRules use the new `BooleanArgument`/`IntegerArgument` types, and the config screen detects the server command through the client's `SuggestionBox`.
+- Minimum Minecraft version raised to 26.4 on both loaders; 26.3 players keep using 1.7-26.3.
+
+### Release
+- Releases are also attached to GitHub Releases with a `SHA256SUMS.txt`, and each platform (GitHub, CurseForge, Modrinth) now publishes independently, so one failing upload no longer blocks the others.
+
+### Technical
+- Gradle 9.8.2, Fabric Loom 1.19, Fabric Loader 0.20.1.
+
 ## [1.7-26.3] - 2026-11-23
 
 ### New Features

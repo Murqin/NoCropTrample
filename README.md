@@ -8,7 +8,7 @@ A lightweight, **server-side only** mod for Fabric and NeoForge that prevents pl
 [![Platform: Fabric](https://img.shields.io/badge/Platform-Fabric-blue?style=flat-square)](#)
 [![Platform: NeoForge](https://img.shields.io/badge/Platform-NeoForge-orange?style=flat-square)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![Minecraft: 26.3+](https://img.shields.io/badge/Minecraft-26.3%2B-darkgreen?style=flat-square)](#)
+[![Minecraft: 26.4+](https://img.shields.io/badge/Minecraft-26.4%2B-darkgreen?style=flat-square)](#)
 
 ## Downloads
 

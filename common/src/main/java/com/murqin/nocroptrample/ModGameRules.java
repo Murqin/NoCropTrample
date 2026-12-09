@@ -1,10 +1,11 @@
 package com.murqin.nocroptrample;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.serialization.Codec;
 import com.murqin.nocroptrample.config.ConfigSnapshot;
 import com.murqin.nocroptrample.config.ModConfig;
+import net.minecraft.advancements.predicates.MinMaxBounds;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.flag.FeatureFlagSet;
@@ -167,7 +168,7 @@ public final class ModGameRules {
         return new GameRule<>(
                 GameRuleCategory.MISC,
                 GameRuleType.BOOL,
-                BoolArgumentType.bool(),
+                BooleanArgument.INSTANCE,
                 GameRuleTypeVisitor::visitBoolean,
                 Codec.BOOL,
                 b -> b ? 1 : 0,
@@ -179,7 +180,7 @@ public final class ModGameRules {
         return new GameRule<>(
                 GameRuleCategory.MISC,
                 GameRuleType.INT,
-                IntegerArgumentType.integer(min, max),
+                new IntegerArgument(MinMaxBounds.Bounds.between(min, max)),
                 GameRuleTypeVisitor::visitInteger,
                 Codec.intRange(min, max),
                 i -> i,
